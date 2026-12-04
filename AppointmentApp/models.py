@@ -28,7 +28,8 @@ class Appointment(models.Model):
                                related_name='appointments')
     patient = models.ForeignKey('AccountApp.Patient', on_delete=models.CASCADE,
                                 related_name='appointments')
-
+    def __str__(self):
+        return f" {self.reason}"
     class Meta:
         ordering = ['appointment_date']
         constraints = [
@@ -40,19 +41,17 @@ class Appointment(models.Model):
         ]
 
     def clean(self):
-        super().clean()
         if not self.appointment_date:
             return
-        if self._state.adding:
-            date_changed = True
-        else:
+        if not self._state.adding:
             ancienne = Appointment.objects.filter(pk=self.pk).values_list(
-                'appointment_date', flat=True).first()
-            date_changed = ancienne != self.appointment_date
-        if date_changed and self.appointment_date <= timezone.now():
+            'appointment_date', flat=True).first()
+        if ancienne == self.appointment_date:
+            return  # date inchangée : on laisse modifier statut, ordonnance...
+        if self.appointment_date <= timezone.now():
             raise ValidationError({
-                'appointment_date': "La date du rendez-vous doit être postérieure à maintenant."
-            })
+            'appointment_date': "La date du rendez-vous doit être postérieure à maintenant."
+        })
 
     def __str__(self):
         return f"RDV {self.doctor} / {self.patient} le {self.appointment_date:%d/%m/%Y %H:%M}"
